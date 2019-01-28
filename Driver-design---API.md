@@ -21,3 +21,33 @@ type RelativeHumiditySensor interface {
 ```
 
 ## More complex sensors
+
+```go
+type AccelerationSensor interface {
+    // ReadAcceleration returns the current acceleration in µm/s².
+    // Note: this is more precise than returning gravity, because gravity
+    // varies by location.
+    // The unit µm/s² is used because it captures the precision of most
+    // sensors, unlike mm/s².
+    ReadAcceleration() (x int32, y int32, z int32, err error)
+}
+
+type RotationSensor interface {
+    // TODO
+    ReadRotation() (x int32, y int32, z int32, err error)
+}
+```
+
+## Displays
+
+## Sensor fusion
+
+```go
+type SensorFusionAlgorithm interface {
+    UpdateAcceleration(x, y, z int32)
+    UpdateRotation(x, y, z int32)
+
+    // Orientation returns the current rotation quaternion.
+    Orientation() (x, y, z, w int32)
+}
+```
