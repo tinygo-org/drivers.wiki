@@ -42,6 +42,8 @@ type RotationSensor interface {
 
 ## Sensor fusion
 
+A sensor fusion algorithm takes an accelerometer, a gyroscope, and possibly a magnetometer and/or barometer and fuses their readings together to get a good estimate of the position of the object.
+
 ```go
 type SensorFusionAlgorithm interface {
     UpdateAcceleration(x, y, z int32)
