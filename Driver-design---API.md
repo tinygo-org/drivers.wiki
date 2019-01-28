@@ -1,6 +1,14 @@
-# Strawman proposal for driver design
+This is a strawman proposal for TinyGo drivers.
 
 Drivers vary greatly in their complexity. Here is a WIP proposal for an API.
+
+# Design goals
+
+* Let drivers implement an interface that is very close to the sensor hardware.
+* Avoid the need for internal state in drivers as much as possible.
+* Make an interface that is easy to use for higher level libraries, like sensor fusion.
+
+# Sensors / actuators
 
 ## Simple sensors
 
@@ -72,7 +80,29 @@ func (g *Gfx) Draw(dstRect image.Rectangle, src image.Image, srcPts image.Point)
 func (g *Gfx) Display()
 ```
 
-Such a graphics library should make it unnecessary for a driver to use an internal buffer.
+Such a graphics library should make it unnecessary for a driver to use an internal buffer
+
+Example use, moving a pixel over a screen:
+
+```go
+func main() {
+    display := mydisplaydriver.New(spi)
+    g := gfx.New(display)
+    x := 10
+    for {
+        g.Clear() // set to black
+        g.SetPixel(image.Point{x, 30}, <color>)
+        g.Display() // write to screen
+        time.Sleep(...)
+
+        x++ // move pixel
+        if x > 90 {
+            // start from the beginning
+            x = 10
+        }
+    }
+}
+```
 
 ## Sensor fusion
 
