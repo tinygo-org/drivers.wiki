@@ -54,17 +54,22 @@ type Display interface {
 A graphics library takes a display and adds support for all kinds of graphics animations using an internal buffer. For example, it could look like this:
 
 ```go
+type Gfx struct {
+    display Display
+    buffer []byte
+}
+
 // Set a single pixel.
-func (d *Driver) SetPixel(coord image.Point, color ...) {}
+func (g *Gfx) SetPixel(coord image.Point, color ...) {}
 
 // Set an area to the given color.
-func (d *Driver) SetArea(area image.Rectangle, color ...) {}
+func (g *Gfx) SetArea(area image.Rectangle, color ...) {}
 
 // Overwrite a part of the image.
-func (d *Driver) Draw(dstRect image.Rectangle, src image.Image, srcPts image.Point) error {}
+func (g *Gfx) Draw(dstRect image.Rectangle, src image.Image, srcPts image.Point) error {}
 
 // Write buffered image to the display.
-func (d *Driver) Display()
+func (g *Gfx) Display()
 ```
 
 Such a graphics library should make it unnecessary for a driver to use an internal buffer.
