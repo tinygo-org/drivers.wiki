@@ -40,6 +40,35 @@ type RotationSensor interface {
 
 ## Displays
 
+```go
+type Display interface {
+    Dimensions() image.Point
+    Density() (dpi int) // estimate of the real density in DPI
+    Write([]byte) (int, error)
+    ColorModel() image.ColorModel
+}
+```
+
+## Graphics library
+
+A graphics library takes a display and adds support for all kinds of graphics animations using an internal buffer. For example, it could look like this:
+
+```go
+// Set a single pixel.
+func (d *Driver) SetPixel(coord image.Point, color ...) {}
+
+// Set an area to the given color.
+func (d *Driver) SetArea(area image.Rectangle, color ...) {}
+
+// Overwrite a part of the image.
+func (d *Driver) Draw(dstRect image.Rectangle, src image.Image, srcPts image.Point) error {}
+
+// Write buffered image to the display.
+func (d *Driver) Display()
+```
+
+Such a graphics library should make it unnecessary for a driver to use an internal buffer.
+
 ## Sensor fusion
 
 A sensor fusion algorithm takes an accelerometer, a gyroscope, and possibly a magnetometer and/or barometer and fuses their readings together to get a good estimate of the position of the object.
