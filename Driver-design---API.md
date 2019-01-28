@@ -1,4 +1,4 @@
-# Proposal for driver design
+# Strawman proposal for driver design
 
 Drivers vary greatly in their complexity. Here is a WIP proposal for an API.
 
