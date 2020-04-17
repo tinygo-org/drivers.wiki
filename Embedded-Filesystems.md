@@ -14,7 +14,7 @@ The `tinygo.org/x/drivers/flash` package provides a driver for initializing and 
 
 SPI
 ---
-The `flash` package can be used with SPI on nearly any target that has a flash chip wired up to the right pins.  Many development board have an integrated flash chip; for example any of the Adafruit "Express" M0 or nRF52 "Express" boards should be able to support this, as well as various Particle boards, and others.  To interface with the chip via SPI takes the following steps:
+The `flash` package can be used with SPI ("Serial Peripheral Interface") on nearly any target that has a flash chip wired up to the right pins.  Many development board have an integrated flash chip; for example any of the Adafruit "Express" M0 or nRF52 "Express" boards should be able to support this, as well as various Particle boards, and others.  To interface with the chip via SPI takes the following steps:
 
 ```go
 
@@ -46,7 +46,43 @@ func main() {
 
 }
 ```
-(TODO: illustrate how to initialize a flash device using the `flash` driver package, also explain difference between SPI and QSPI peripherals)
+
+QSPI
+----
+QSPI ("Quad Serial Peripheral Interface") is very similar in concept to regular SPI, except that it utilizes up to 4 data lines instead of just one.  QSPI generally requires special hardware support from a microcontroller, and microcontrollers with this feature often pair it with XIP ("Execute In Place") support, for executing code from flash memory.  On both ATSAMD51 and nRF52, the QSPI peripheral allows for "memory mapping" the flash memory, so that instead of reading in pages of memory and copying it in and out buffers, we can simply get a pointer to some offset in the QSPI address space and interface with it as if was regular program memory.  Behind the scenes the microcontroller takes care of issuing commands to the flash chip and translating memory addresses to pages that need to fetched from the flash device.  Aside from being a foundation to implement filesystems on top of, this feature could also be useful to TinyGo programs for storing things like graphics or fonts, as an alternative to formatting them as byte arrays in the source code and compiling them into the program itself (this could both save flash memory on the microcontroller itself and also speed up compile times considerably).
+
+Currently the `flash` package only supports QSPI for ATSAMD51 chips.  In the future it should be possible to support the QSPI peripheral on nRF52 as well, but it is not implemented yet.  Development boards that support this mode of operation include the Adafruit "Express" M4 boards (Feather, Itsy Bitsy, Metro), PyPortal, PyBadge, etc.  On ATSAMD51 chips, QSPI is only available on a fixed set of pins.  In TinyGo these pins are specified in `src/machine_atsamd51.go` (https://github.com/tinygo-org/tinygo/blob/efdb2e852ec79486cf8556c8b53e389f1f66a0f2/src/machine/machine_atsamd51.go#L1205), so the following code should work to initialize a QSPI flash device on any of the aforementioned boards, or on any SAMD51 target that has a QSPI-enabled flash chip hooked up to the right pins:
+
+```go
+import (
+	"machine"
+
+	"tinygo.org/x/drivers/flash"
+)
+
+var (
+	// constructor for *flash.Device
+	flashdev = flash.NewQSPI(
+		machine.QSPI_CS,
+		machine.QSPI_SCK,
+		machine.QSPI_DATA0,
+		machine.QSPI_DATA1,
+		machine.QSPI_DATA2,
+		machine.QSPI_DATA3,
+	)
+)
+
+func main() {
+
+	// Initializes the flash chip and reads the JEDEC ID to determine its capabilities.
+	flashdev.Configure(&flash.DeviceConfig{
+		Identifier: flash.DefaultDeviceIdentifier,
+	})
+
+}
+```
+
+For the ATSAMD51 implementation, QSPI is initialized to run at 4MHz so that it will work with most chips to read the JEDEC ID.  Once the chip is recognized and the max speed is known, the interface will speed up to either the maximum speed for the QSPI peripheral or the maximum speed of the flash device, whichever is less.  In practice for the Adafruit boards mentioned above this will probably be around 60MHz (the QSPI speed is controlled by a divider, so unless the flash device can operate at 120MHz, the next slowest speed on ATSAMD51 will be 60MHz).  This is obviously significantly faster than the 24MHz maximum when using SPI, especially considering each cycle transfers 4 bits instead of 1.
 
 Implementations
 ===============
