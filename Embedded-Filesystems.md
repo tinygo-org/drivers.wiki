@@ -9,6 +9,43 @@ Low level I/O driver for SPI NOR flash is available in TinyGo drivers since v0.1
 
 SPI Flash
 =========
+
+The `tinygo.org/x/drivers/flash` package provides a driver for initializing and performing read-write operations on a SPI flash device.  In general, most applications should not need to use this package directly except to initialize a device and pass it on to a more high-level API such as a filesystem.  This packages supports using either SPI (uses a single data line and is available on most/all targets) or QSPI (uses 4 data lines - "quad" - currently only supported on specific pins on ATSAMD51 targets).  The package also has functionality to auto-detect the features of some SPI flash parts based on its JEDEC ID (see `devices.go`), such as maximum speed and whether or not QSPI is supported.  If the part you're trying to use is not one that is known to the package, it is also possible to pass your own function to the library for provide details about the part's feature.  See the `DeviceIdentifier` interface and the `DefaultDeviceIdentifier` variable in `flash/devices.go` for more information.
+
+SPI
+---
+The `flash` package can be used with SPI on nearly any target that has a flash chip wired up to the right pins.  Many development board have an integrated flash chip; for example any of the Adafruit "Express" M0 or nRF52 "Express" boards should be able to support this, as well as various Particle boards, and others.  To interface with the chip via SPI takes the following steps:
+
+```go
+
+import "tinygo.org/x/drivers/flash"
+
+// SPI1 pins below should work for Itsy Bitsy M0 board; may need to adjust for other targets
+
+var (
+	// constructor for *flash.Device
+	flashdev = flash.NewSPI(
+		&machine.SPI1,
+		machine.SPI1_MOSI_PIN,
+		machine.SPI1_MISO_PIN,
+		machine.SPI1_SCK_PIN,
+		machine.SPI1_CS_PIN,
+	)
+)
+
+func main() {
+
+	// Initializes the flash chip and reads the JEDEC ID to determine its capabilities.
+	// We didn't have to call machine.SPI1.Configure() because it is invoked internally
+	// by flashdev.Configure().  Initially the package with configure the SPI interface
+	// to run at 5 MHz to get the JEDEC ID; and once the max speed of the chip is known
+	// it will be reconfigured to run at the maximum speed or 24 MHz, whichever is less.
+	flashdev.Configure(&flash.DeviceConfig{
+		Identifier: flash.DefaultDeviceIdentifier,
+	})
+
+}
+```
 (TODO: illustrate how to initialize a flash device using the `flash` driver package, also explain difference between SPI and QSPI peripherals)
 
 Implementations
