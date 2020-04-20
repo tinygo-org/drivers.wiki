@@ -87,15 +87,100 @@ For the ATSAMD51 implementation, QSPI is initialized to run at 4MHz so that it w
 Implementations
 ===============
 
-With low-level IO functions available, it is possible to begin experimenting with more high-level filesystem support.  So far I've experimented with 2 filesystem implementations on top of the SPI flash driver:
-  - https://github.com/bgould/go-fatfs
-  - https://github.com/bgould/go-littlefs
+With low-level IO functions available, it is possible to begin experimenting with more high-level filesystem support.  So far I've experimented with 2 filesystem implementations on top of the SPI flash driver, both in the https://github.com/bgould/tinyfs repository:
+  - github.com/bgould/tinyfs/fatfs
+  - github.com/bgould/tinyfs/littlefs
 
-Of the two, LittleFS is more full-featured and is what I would recommended for use with SPI flash, as it is far superior with respect to wear leveling and resiliency in case of power loss.  FAT is not a great filesystem for use with flash memory, especially if you will be constantly be writing/overwriting files, because in that case you would be constantly erasing the same sectors/blocks on the device which will eventually destroy those sectors.  That said, FAT is kind of the "lowest common denominator" when it comes to compatibility - Windows, OS X, and Linux all support creating/editing FAT filesystems without special drivers for instance, and nearly all SD cards are formatted this way, so it is useful to have support for FAT, especially for read-only or low-write use cases for which wear leveling is little or no concern.
+Of the two, LittleFS is more full-featured and is what I would recommended for use with SPI flash, as it is far superior with respect to wear leveling and resiliency in case of power loss.  FAT is not a great filesystem for use with flash memory, especially if you will be constantly be writing/overwriting files; in that case you would be constantly erasing the same blocks on the device which will eventually destroy them.  That said, FAT is kind of the "lowest common denominator" when it comes to compatibility - Windows, OS X, and Linux all support creating/editing FAT filesystems without special drivers for instance, and nearly all SD cards are formatted this way, so it is useful to have support for FAT, especially for read-only or low-write use cases for which wear leveling is little or no concern.
 
-LittleFS
---------
+LittleFS - github.com/bgould/tinyfs/littlefs
+--------------------------------------------
 
-LittleFS (https://github.com/ARMmbed/littlefs/blob/master/DESIGN.md) is a filesystem designed and optimized for embedded applications and flash memory, and is maintained as part of the ARM Mbed OS.  I created CGo wrappers around most of the important functions in the C implementation provided by Mbed to provide a `os` package style interface from Go, which can be found at https://github.com/bgould/go-littlefs.  The library is designed to be usable from both from TinyGo as well as standard Go, so the use of some CGo features that are not yet supported in TinyGo needed to be worked around.  I would consider the status of this library to be "beta" at the moment (could be some bugs and/or may rework some of the API at some point) but it works and should be usable for common use cases like reading/writing config files or logging.
+LittleFS (https://github.com/ARMmbed/littlefs/blob/master/DESIGN.md) is a filesystem designed and optimized for embedded applications and flash memory, and is maintained as part of the ARM Mbed OS.  The package reference above has CGo wrappers around most of the important functions in the C implementation provided by Mbed to provide a `os` package style interface from Go.  The library is designed to be usable from both from TinyGo as well as standard Go, so the use of some CGo features that are not yet supported in TinyGo needed to be worked around.  The status of this library to be "beta" at the moment (could be some bugs and/or may rework some of the API at some point) but it works and should be usable for common use cases like reading/writing config files, graphics/fonts, or data logging.  Following is a short example of how to initialize a LittleFS filesystem on a flash chip connected over QSPI:
+
+```go
+package main
+
+import (
+	"machine"
+	"time"
+
+	"github.com/bgould/tinyfs/littlefs"
+	"tinygo.org/x/drivers/flash"
+)
+
+var (
+	blockDevice = flash.NewQSPI(
+		machine.QSPI_CS,
+		machine.QSPI_SCK,
+		machine.QSPI_DATA0,
+		machine.QSPI_DATA1,
+		machine.QSPI_DATA2,
+		machine.QSPI_DATA3,
+	)
+
+	filesystem = littlefs.New(blockDevice)
+)
+
+func main() {
+
+	// Configure the flash device using the default auto-identifier function
+	config := &flash.DeviceConfig{Identifier: flash.DefaultDeviceIdentifier}
+	if err := blockDevice.Configure(config); err != nil {
+		for {
+			time.Sleep(5 * time.Second)
+			println("Config was not valid: "+err.Error(), "\r")
+		}
+	}
+
+	// Configure littlefs with parameters for caches and wear levelling
+	filesystem.Configure(&littlefs.Config{
+		CacheSize:     512,
+		LookaheadSize: 512,
+		BlockCycles:   100,
+	})
+
+	// The filesystem needs to be mounted before it can be used. Below is
+	// an example of trying to mount the filesystem and then automatically
+	// formatting and mounting if there is not a valid filesystem to start.
+	// We'll try three times to mount before formatting just to be safe.
+	mounted := false
+	for i := 0; !mounted && i < 3; i++ {
+		if err := filesystem.Mount(); err != nil {
+			println("could not mount:", err)
+		} else {
+			mounted = true
+		}
+	}
+	if !mounted {
+		println("formatting flash with new LFS")
+		formatted := false
+		for i := 0; !mounted && i < 3; i++ {
+			if err := filesystem.Format(); err != nil {
+				println("could not format:", err)
+			} else {
+				formatted = true
+			}
+		}
+		if !formatted {
+			panic("fatal error trying to format flash")
+		}
+	}
+
+	// Now you can use the filesystem similar to how you might use
+	// the Go `os` package.  Note that to make it easier to switch to
+	// other tinyfs filesystems, it is recommended to use only the methods
+	// on the `tinyfs.Filesystem` interface
+	var fs tinyfs.Filesystem = filesystem
+	f, err := fs.Open("config.txt")
+
+	// etc...
+}
+```
+
+FatFs - github.com/bgould/tinyfs/fatfs
+--------------------------------------
+
+FAT (File Allocation Table) is a simple type of filesystem originally developed for floppy disks, and even though it has been superseded by more advanced systems on more modern computer, it is still supported natively by all major operating systems and by many embedded devices, so it is a good choice is maximum compatibility is a concern.  It does not have any notion of a journal, so it is not very robust in case of power or hardware failure.  Additionally, it is not designed with wear-leveling in mind, so it is easy to wear out sectors on a flash devices if the same files/content are being overwritten all the time.
 
 (to be continued...)
