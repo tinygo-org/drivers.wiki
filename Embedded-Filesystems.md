@@ -181,6 +181,61 @@ func main() {
 FatFs - github.com/bgould/tinyfs/fatfs
 --------------------------------------
 
-FAT (File Allocation Table) is a simple type of filesystem originally developed for floppy disks, and even though it has been superseded by more advanced systems on more modern computer, it is still supported natively by all major operating systems and by many embedded devices, so it is a good choice is maximum compatibility is a concern.  It does not have any notion of a journal, so it is not very robust in case of power or hardware failure.  Additionally, it is not designed with wear-leveling in mind, so it is easy to wear out sectors on a flash devices if the same files/content are being overwritten all the time.
+FAT (File Allocation Table) is a simple type of filesystem originally developed for floppy disks, and even though it has been superseded by more advanced systems on modern computers, it is still supported natively by all major operating systems and is the defacto standard format for SD cards, so it is a good choice is maximum compatibility is a concern.  FAT does not have any notion of a journal, so it is not very robust in case of power or hardware failure.  Additionally, it is not designed with wear-leveling in mind, so it is easy to wear out sectors on a flash devices if the same files/content are being overwritten all the time.
 
-(to be continued...)
+The implementation of FAT used in the above package is the `oofatfs` from Micropython, which is a modified version of the FatFs library found at http://elm-chan.org/fsw/ff/00index_e.html.  At the present time, the library is configured as read-only, and thus requires a valid FAT filesystem already flashed to the device.  One option for doing this if you have a board that supports CircuitPython is to download get the latest version for your board from https://circuitpython.org/downloads and flash it.  A USB drive should show up when connected to your computer, and you can then add and delete whatever files you like.  You should be able to then read this files from your TinyGo program, so this could certainly be useful for config files, graphics, etc.  An example of how to read a FAT filesystem connected over SPI might look like this (should work on Itsy Bitsy M0):
+
+```go
+package main
+
+import (
+	"machine"
+	"time"
+
+	"github.com/bgould/tinyfs/fatfs"
+	"tinygo.org/x/drivers/flash"
+)
+
+var (
+	blockDevice = flash.NewSPI(
+		&machine.SPI1,
+		machine.SPI1_MOSI_PIN,
+		machine.SPI1_MISO_PIN,
+		machine.SPI1_SCK_PIN,
+		machine.SPI1_CS_PIN,
+	)
+
+	filesystem = fatfs.New(blockDevice)
+)
+
+func main() {
+
+	// Configure the flash device using the default auto-identifier function
+	config := &flash.DeviceConfig{Identifier: flash.DefaultDeviceIdentifier}
+	if err := blockDevice.Configure(config); err != nil {
+		for {
+			time.Sleep(5 * time.Second)
+			println("Config was not valid: "+err.Error(), "\r")
+		}
+	}
+
+	// Configure FATFS with sector size (must match value in ff.h - use 512)
+	filesystem.Configure(&fatfs.Config{
+		SectorSize: 512,
+	})
+
+	// FAT is read-only for the time being; so just try to mount it
+	// and panic if it fails
+	if err := filesystem.Mount(); err != nil {
+		panic("could not mount:", err)
+	}
+
+	// Then we can use it like the Go `os` package... Note that to make
+	// it easier to switch to other tinyfs filesystems, it is recommended
+	// to use only the methodson the `tinyfs.Filesystem` interface
+	var fs tinyfs.Filesystem = filesystem
+	f, err := fs.Open("config.txt")
+
+	// etc...
+}
+```
