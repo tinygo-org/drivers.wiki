@@ -173,6 +173,10 @@ func main() {
 	// on the `tinyfs.Filesystem` interface
 	var fs tinyfs.Filesystem = filesystem
 	f, err := fs.Open("config.txt")
+	if err != nil {
+		// ...
+	}
+	defer f.Close()
 
 	// etc...
 }
@@ -235,6 +239,10 @@ func main() {
 	// to use only the methods on the `tinyfs.Filesystem` interface
 	var fs tinyfs.Filesystem = filesystem
 	f, err := fs.Open("config.txt")
+	if err != nil {
+		// ...
+	}
+	defer f.Close()
 
 	// etc...
 }
