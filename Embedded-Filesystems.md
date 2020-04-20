@@ -183,7 +183,7 @@ FatFs - github.com/bgould/tinyfs/fatfs
 
 FAT (File Allocation Table) is a simple type of filesystem originally developed for floppy disks, and even though it has been superseded by more advanced systems on modern computers, it is still supported natively by all major operating systems and is the defacto standard format for SD cards, so it is a good choice is maximum compatibility is a concern.  FAT does not have any notion of a journal, so it is not very robust in case of power or hardware failure.  Additionally, it is not designed with wear-leveling in mind, so it is easy to wear out sectors on a flash devices if the same files/content are being overwritten all the time.
 
-The implementation of FAT used in the above package is the `oofatfs` from Micropython, which is a modified version of the FatFs library found at http://elm-chan.org/fsw/ff/00index_e.html.  At the present time, the library is configured as read-only, and thus requires a valid FAT filesystem already flashed to the device.  One option for doing this if you have a board that supports CircuitPython is to download get the latest version for your board from https://circuitpython.org/downloads and flash it.  A USB drive should show up when connected to your computer, and you can then add and delete whatever files you like.  You should be able to then read this files from your TinyGo program, so this could certainly be useful for config files, graphics, etc.  An example of how to read a FAT filesystem connected over SPI might look like this (should work on Itsy Bitsy M0):
+The implementation of FAT used in the above package is the `oofatfs` from Micropython (https://github.com/micropython/oofatfs), which is a modified version of the FatFs library found at http://elm-chan.org/fsw/ff/00index_e.html.  At the present time, the library is configured as read-only, and thus requires a valid FAT filesystem already flashed to the device.  One option for doing this if you have a board that supports CircuitPython is to download get the latest version for your board from https://circuitpython.org/downloads and flash it.  A USB drive should show up when connected to your computer, and you can then add and delete whatever files you like.  You should be able to then read this files from your TinyGo program, so this could certainly be useful for config files, graphics, etc.  An example of how to read a FAT filesystem connected over SPI might look like this (should work on Itsy Bitsy M0):
 
 ```go
 package main
@@ -232,7 +232,7 @@ func main() {
 
 	// Then we can use it like the Go `os` package... Note that to make
 	// it easier to switch to other tinyfs filesystems, it is recommended
-	// to use only the methodson the `tinyfs.Filesystem` interface
+	// to use only the methods on the `tinyfs.Filesystem` interface
 	var fs tinyfs.Filesystem = filesystem
 	f, err := fs.Open("config.txt")
 
